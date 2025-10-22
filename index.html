@@ -1,0 +1,129 @@
+html
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Stock Shares - Arch Capital Group</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 2em;
+    background-color: #f9f9f9;
+  }
+  h1 {
+    color: #2c3e50;
+  }
+  .stats {
+    margin-top: 1em;
+    padding: 1em;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  }
+  .stat {
+    margin: 0.5em 0;
+  }
+  span.label {
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<h1 id="entity-name">Loading...</h1>
+<div class="stats">
+  <div class="stat"><span class="label">Max Shares Outstanding:</span> <span id="share-max-value">-</span> (<span id="share-max-fy">-</span>)</div>
+  <div class="stat"><span class="label">Min Shares Outstanding:</span> <span id="share-min-value">-</span> (<span id="share-min-fy">-</span>)</div>
+</div>
+
+<script>
+// Embedded uid.txt content
+const uid = "32751146342435175062397607371014085514442849720586284096215728022540163649436";
+
+// Function to get URL parameter
+function getQueryParam(param) {
+  const urlParams = new URLSearchParams(window.location.search);
+  return urlParams.get(param);
+}
+
+// Fetch data based on CIK
+async function fetchData(cik) {
+  const apiUrl = `https://data.sec.gov/api/xbrl/companyconcept/CIK${cik}/dei/EntityCommonStockSharesOutstanding.json`;
+  const headers = {
+    'User-Agent': 'MyApp/1.0 (mailto:example@example.com)'
+  };
+  try {
+    const response = await fetch(apiUrl, { headers });
+    if (!response.ok) throw new Error("Network response was not ok");
+    const data = await response.json();
+    return data;
+  } catch (e) {
+    console.error('Fetch error:', e);
+    return null;
+  }
+}
+
+// Function to process data
+function processData(data) {
+  const entityName = data.entityName;
+  let shares = [];
+  if (data.units && data.units.shares) {
+    shares = data.units.shares.filter(s => {
+      return s.fy > "2020" && typeof s.val === 'number';
+    });
+  }
+  if (shares.length === 0) {
+    alert('No share data available after 2020.');
+    return null;
+  }
+  let maxShare = shares[0];
+  let minShare = shares[0];
+  shares.forEach(s => {
+    if (s.val > maxShare.val) maxShare = s;
+    if (s.val < minShare.val) minShare = s;
+  });
+  return {
+    entityName,
+    max: { val: maxShare.val, fy: maxShare.fy },
+    min: { val: minShare.val, fy: minShare.fy }
+  };
+}
+
+// Function to update page
+function updatePage(data) {
+  document.getElementById('entity-name').textContent = data.entityName;
+  document.getElementById('share-max-value').textContent = data.max.val;
+  document.getElementById('share-max-fy').textContent = data.max.fy;
+  document.getElementById('share-min-value').textContent = data.min.val;
+  document.getElementById('share-min-fy').textContent = data.min.fy;
+}
+
+// Main
+async function main() {
+  let cik = getQueryParam('CIK');
+  if (!cik) {
+    // default to CIK 0000947484
+    cik = '0000947484';
+  }
+  const data = await fetchData(cik);
+  if (data) {
+    const processed = processData(data);
+    if (processed) {
+      // update document title and h1
+      document.title = `Stock Shares - ${processed.entityName}`;
+      document.getElementById('entity-name').textContent = processed.entityName;
+      // update stats
+      document.getElementById('share-max-value').textContent = processed.max.val;
+      document.getElementById('share-max-fy').textContent = processed.max.fy;
+      document.getElementById('share-min-value').textContent = processed.min.val;
+      document.getElementById('share-min-fy').textContent = processed.min.fy;
+    }
+  }
+}
+
+// On load
+main();
+</script>
+</body>
+</html>
